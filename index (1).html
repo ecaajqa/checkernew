@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Track & Connect</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --primary: #ec4899;
+            --secondary: #9d174d;
+        }
+        .theme-pink { --primary: #ec4899; --secondary: #9d174d; }
+        .theme-purple-sky { --primary: #a855f7; --secondary: #0ea5e9; }
+        .theme-red-orange { --primary: #ef4444; --secondary: #f97316; }
+        .theme-yellow-cream { --primary: #eab308; --secondary: #fef3c7; }
+        .theme-brown { --primary: #78350f; --secondary: #451a03; }
+        .theme-green { --primary: #22c55e; --secondary: #14532d; }
+
+        body { transition: background-color 0.3s, color 0.3s; }
+        .sidebar { transition: width 0.3s; }
+        #map-assets, #map-products { height: 400px; width: 100%; border-radius: 12px; z-index: 10; }
+        
+        .chat-container { height: 300px; overflow-y: auto; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 font-sans">
+
+    <!-- App Root -->
+    <div id="app">
+        <!-- Login Page (Default) -->
+        <div id="login-page" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 p-4">
+            <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md">
+                <div class="text-center mb-8">
+                    <div class="inline-block p-4 bg-pink-100 rounded-full mb-4">
+                        <i data-lucide="building-2" class="w-10 h-10 text-pink-600"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-gray-800" data-i18n="login_title">Selamat Datang</h1>
+                    <p class="text-gray-500" data-i18n="login_subtitle">Masuk untuk mengelola perusahaan Anda</p>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1" data-i18n="label_username">Nama Pengguna</label>
+                        <input type="text" id="username" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-pink-500 outline-none" placeholder="Contoh: John Doe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1" data-i18n="label_company">Nama Perusahaan</label>
+                        <input type="text" id="company" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-pink-500 outline-none" placeholder="Contoh: PT. Maju Jaya">
+                    </div>
+                    <button onclick="handleLogin()" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 rounded-lg transition duration-200" data-i18n="btn_login">
+                        Login
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Layout (Hidden by default) -->
+        <div id="main-dashboard" class="hidden min-h-screen flex flex-col md:flex-row">
+            <!-- Sidebar -->
+            <aside class="w-full md:w-64 bg-white border-r shadow-sm flex flex-col">
+                <div class="p-6 border-b flex items-center gap-3">
+                    <div class="w-8 h-8 rounded bg-pink-600 flex items-center justify-center text-white">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h2 id="display-company" class="font-bold truncate text-sm">Company Name</h2>
+                        <p id="display-user" class="text-xs text-gray-500">User Name</p>
+                    </div>
+                </div>
+                
+                <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+                    <button onclick="showPage('history')" class="nav-btn w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-100" data-page="history">
+                        <i data-lucide="history" class="w-5 h-5"></i> <span data-i18n="menu_history">Riwayat</span>
+                    </button>
+                    <button onclick="showPage('tracking')" class="nav-btn w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-100" data-page="tracking">
+                        <i data-lucide="cpu" class="w-5 h-5"></i> <span data-i18n="menu_tracking">Tracking Alat</span>
+                    </button>
+                    <button onclick="showPage('inventory')" class="nav-btn w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-100" data-page="inventory">
+                        <i data-lucide="package" class="w-5 h-5"></i> <span data-i18n="menu_inventory">Posisi Produk</span>
+                    </button>
+                    <button onclick="showPage('logistics')" class="nav-btn w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-100" data-page="logistics">
+                        <i data-lucide="truck" class="w-5 h-5"></i> <span data-i18n="menu_logistics">Logistik</span>
+                    </button>
+                    <button onclick="showPage('report')" class="nav-btn w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-100" data-page="report">
+                        <i data-lucide="message-square" class="w-5 h-5"></i> <span data-i18n="menu_report">Lapor Masalah</span>
+                    </button>
+                    <button onclick="showPage('settings')" class="nav-btn w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-100" data-page="settings">
+                        <i data-lucide="settings" class="w-5 h-5"></i> <span data-i18n="menu_settings">Pengaturan</span>
+                    </button>
+                    <button onclick="showPage('themes')" class="nav-btn w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-gray-100" data-page="themes">
+                        <i data-lucide="palette" class="w-5 h-5"></i> <span data-i18n="menu_themes">Tema & Warna</span>
+                    </button>
+                </nav>
+
+                <div class="p-4 border-t space-y-2">
+                    <button onclick="toggleDarkMode()" class="w-full flex items-center justify-between px-4 py-2 rounded-lg border hover:bg-gray-50 text-sm">
+                        <span id="dark-mode-text">Dark Mode</span>
+                        <i data-lucide="moon" id="dark-mode-icon" class="w-4 h-4"></i>
+                    </button>
+                    <select onchange="changeLanguage(this.value)" class="w-full px-4 py-2 rounded-lg border text-sm bg-white outline-none">
+                        <option value="id">Bahasa Indonesia</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+            </aside>
+
+            <!-- Main Content Area -->
+            <main class="flex-1 p-4 md:p-8 overflow-y-auto">
+                <div id="content-area">
+                    <!-- Default content loaded via JS -->
+                    <div id="loader" class="flex items-center justify-center h-full">
+                        <p>Memuat konten...</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Templates -->
+    <template id="tpl-history">
+        <div class="space-y-6">
+            <h1 class="text-3xl font-bold" data-i18n="history_title">Seluruh Riwayat</h1>
+            <div class="grid gap-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-pink-500">
+                    <p class="text-xs text-gray-400">10 Apr 2024 - 09:00</p>
+                    <p class="font-medium">Login berhasil ke sistem Enterprise</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-500">
+                    <p class="text-xs text-gray-400">09 Apr 2024 - 15:30</p>
+                    <p class="font-medium">Pembaruan lokasi Laptop ID-992</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-500">
+                    <p class="text-xs text-gray-400">08 Apr 2024 - 11:15</p>
+                    <p class="font-medium">Produk 'Smartphone X' telah diterima di Gudang B</p>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-tracking">
+        <div class="space-y-6">
+            <h1 class="text-3xl font-bold" data-i18n="tracking_title">Tracking Alat Elektronik</h1>
+            <p class="text-gray-500" data-i18n="tracking_desc">Pantau posisi real-time aset elektronik perusahaan.</p>
+            <div id="map-assets"></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-blue-100 rounded-lg text-blue-600"><i data-lucide="laptop"></i></div>
+                    <div>
+                        <p class="font-bold">MacBook Pro 2023</p>
+                        <p class="text-sm text-gray-500">Status: Aktif - Lantai 3</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm flex items-center gap-4">
+                    <div class="p-3 bg-green-100 rounded-lg text-green-600"><i data-lucide="server"></i></div>
+                    <div>
+                        <p class="font-bold">Server Utama A1</p>
+                        <p class="text-sm text-gray-500">Status: Online - Data Center</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-inventory">
+        <div class="space-y-6">
+            <h1 class="text-3xl font-bold" data-i18n="inventory_title">Monitoring Produk</h1>
+            <p class="text-gray-500" data-i18n="inventory_desc">Pastikan produk tetap berada di zona aman gudang.</p>
+            <div id="map-products"></div>
+            <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-r-xl">
+                <div class="flex">
+                    <div class="flex-shrink-0"><i data-lucide="alert-triangle" class="text-yellow-400"></i></div>
+                    <div class="ml-3">
+                        <p class="text-sm text-yellow-700">Semua produk dalam jangkauan radar geofencing.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-logistics">
+        <div class="space-y-6">
+            <h1 class="text-3xl font-bold" data-i18n="logistics_title">Logistik Produk</h1>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Baru dikirim -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border-t-4 border-blue-400">
+                    <h3 class="font-bold mb-4 flex items-center gap-2"><i data-lucide="send"></i> Baru Dikirim</h3>
+                    <div class="space-y-3">
+                        <div class="p-3 bg-gray-50 rounded-lg text-sm">Order #TX-001 <br><span class="text-xs text-gray-400">Tujuan: Jakarta</span></div>
+                        <div class="p-3 bg-gray-50 rounded-lg text-sm">Order #TX-002 <br><span class="text-xs text-gray-400">Tujuan: Surabaya</span></div>
+                    </div>
+                </div>
+                <!-- Diperjalanan -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border-t-4 border-yellow-400">
+                    <h3 class="font-bold mb-4 flex items-center gap-2"><i data-lucide="truck"></i> Diperjalanan</h3>
+                    <div class="space-y-3">
+                        <div class="p-3 bg-gray-50 rounded-lg text-sm">Order #TX-998 <br><span class="text-xs text-blue-500">Posisi: Cirebon</span></div>
+                    </div>
+                </div>
+                <!-- Selesai -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border-t-4 border-green-400">
+                    <h3 class="font-bold mb-4 flex items-center gap-2"><i data-lucide="check-circle"></i> Selesai</h3>
+                    <div class="space-y-3">
+                        <div class="p-3 bg-gray-50 rounded-lg text-sm line-through text-gray-400">Order #TX-880 <br><span class="text-xs">Diterima: 1 jam yang lalu</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-report">
+        <div class="space-y-6">
+            <h1 class="text-3xl font-bold" data-i18n="report_title">Laporkan Masalah</h1>
+            <div class="bg-white p-6 rounded-2xl shadow-sm max-w-2xl mx-auto">
+                <div id="chat-box" class="chat-container border rounded-xl mb-4 p-4 bg-gray-50 space-y-4">
+                    <div class="flex gap-2">
+                        <div class="bg-pink-600 text-white p-3 rounded-tr-xl rounded-bl-xl rounded-br-xl text-sm max-w-[80%] shadow-sm">
+                            Halo! Saya Bot Pendukung. Apa masalah yang Anda alami hari ini?
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="user-msg" class="flex-1 border rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-pink-500" placeholder="Ketik pesan Anda...">
+                    <button onclick="sendMessage()" class="bg-pink-600 text-white p-2 rounded-lg hover:bg-pink-700">
+                        <i data-lucide="send"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-settings">
+        <div class="space-y-6">
+            <h1 class="text-3xl font-bold" data-i18n="settings_title">Pengaturan Data</h1>
+            <div class="bg-white rounded-2xl shadow-sm divide-y">
+                <div class="p-6 flex items-center justify-between">
+                    <div>
+                        <h4 class="font-bold">Data Perusahaan</h4>
+                        <p class="text-sm text-gray-500">Ubah profil publik perusahaan Anda</p>
+                    </div>
+                    <button class="text-blue-600 font-medium">Ubah</button>
+                </div>
+                <div class="p-6 flex items-center justify-between">
+                    <div>
+                        <h4 class="font-bold">Keamanan Akun</h4>
+                        <p class="text-sm text-gray-500">Kelola kata sandi dan autentikasi</p>
+                    </div>
+                    <button class="text-blue-600 font-medium">Ubah</button>
+                </div>
+                <div class="p-6 flex items-center justify-between">
+                    <div>
+                        <h4 class="font-bold">Notifikasi Email</h4>
+                        <p class="text-sm text-gray-500">Dapatkan update logistik via email</p>
+                    </div>
+                    <input type="checkbox" checked class="w-5 h-5 accent-pink-600">
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-themes">
+        <div class="space-y-6">
+            <h1 class="text-3xl font-bold" data-i18n="themes_title">Tema & Warna</h1>
+            <p class="text-gray-500" data-i18n="themes_desc">Personalisasi tampilan aplikasi Anda dengan pilihan warna berikut.</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <button onclick="setTheme('theme-pink')" class="p-4 bg-white border rounded-xl flex items-center gap-3 hover:shadow-md transition">
+                    <div class="w-8 h-8 rounded-full bg-pink-500"></div> <span>Merah Muda & Tua</span>
+                </button>
+                <button onclick="setTheme('theme-purple-sky')" class="p-4 bg-white border rounded-xl flex items-center gap-3 hover:shadow-md transition">
+                    <div class="w-8 h-8 rounded-full bg-purple-500"></div> <span>Ungu & Biru Langit</span>
+                </button>
+                <button onclick="setTheme('theme-red-orange')" class="p-4 bg-white border rounded-xl flex items-center gap-3 hover:shadow-md transition">
+                    <div class="w-8 h-8 rounded-full bg-red-500"></div> <span>Merah & Orange</span>
+                </button>
+                <button onclick="setTheme('theme-yellow-cream')" class="p-4 bg-white border rounded-xl flex items-center gap-3 hover:shadow-md transition">
+                    <div class="w-8 h-8 rounded-full bg-yellow-500"></div> <span>Kuning & Krem</span>
+                </button>
+                <button onclick="setTheme('theme-brown')" class="p-4 bg-white border rounded-xl flex items-center gap-3 hover:shadow-md transition">
+                    <div class="w-8 h-8 rounded-full bg-amber-900"></div> <span>Coklat Muda & Tua</span>
+                </button>
+                <button onclick="setTheme('theme-green')" class="p-4 bg-white border rounded-xl flex items-center gap-3 hover:shadow-md transition">
+                    <div class="w-8 h-8 rounded-full bg-green-500"></div> <span>Hijau Muda & Tua</span>
+                </button>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        // Data & State
+        let currentUser = { name: "", company: "" };
+        let isDarkMode = false;
+        let currentLang = 'id';
+        const i18n = {
+            id: {
+                login_title: "Selamat Datang",
+                login_subtitle: "Masuk untuk mengelola perusahaan Anda",
+                label_username: "Nama Pengguna",
+                label_company: "Nama Perusahaan",
+                btn_login: "Login",
+                menu_history: "Riwayat",
+                menu_tracking: "Tracking Alat",
+                menu_inventory: "Posisi Produk",
+                menu_logistics: "Logistik",
+                menu_report: "Lapor Masalah",
+                menu_settings: "Pengaturan",
+                menu_themes: "Tema & Warna",
+                history_title: "Seluruh Riwayat Terakhir",
+                tracking_title: "Pelacakan Alat Elektronik",
+                tracking_desc: "Pantau posisi real-time aset elektronik perusahaan.",
+                inventory_title: "Status Posisi Produk",
+                inventory_desc: "Memastikan produk tetap pada tempatnya di area aman.",
+                logistics_title: "Manajemen Logistik",
+                report_title: "Pusat Bantuan & Laporan",
+                settings_title: "Pengaturan Sistem",
+                themes_title: "Kustomisasi Tema",
+                themes_desc: "Pilih skema warna yang sesuai dengan selera Anda."
+            },
+            en: {
+                login_title: "Welcome Back",
+                login_subtitle: "Login to manage your company",
+                label_username: "Username",
+                label_company: "Company Name",
+                btn_login: "Login",
+                menu_history: "History",
+                menu_tracking: "Asset Tracking",
+                menu_inventory: "Product Position",
+                menu_logistics: "Logistics",
+                menu_report: "Report Issue",
+                menu_settings: "Settings",
+                menu_themes: "Themes & Colors",
+                history_title: "Full History Logs",
+                tracking_title: "Electronic Asset Tracking",
+                tracking_desc: "Monitor your electronic assets position in real-time.",
+                inventory_title: "Product Positioning Status",
+                inventory_desc: "Ensuring products stay within designated safe areas.",
+                logistics_title: "Logistics Management",
+                report_title: "Help Center & Reporting",
+                settings_title: "System Settings",
+                themes_title: "Theme Customization",
+                themes_desc: "Select a color scheme that fits your preference."
+            }
+        };
+
+        // UI Helpers
+        function handleLogin() {
+            const user = document.getElementById('username').value;
+            const comp = document.getElementById('company').value;
+            if (!user || !comp) {
+                alert("Mohon isi semua data!");
+                return;
+            }
+            currentUser = { name: user, company: comp };
+            document.getElementById('display-user').innerText = user;
+            document.getElementById('display-company').innerText = comp;
+            document.getElementById('login-page').classList.add('hidden');
+            document.getElementById('main-dashboard').classList.remove('hidden');
+            showPage('history');
+            lucide.createIcons();
+        }
+
+        function showPage(pageId) {
+            const content = document.getElementById('content-area');
+            const template = document.getElementById(`tpl-${pageId}`);
+            
+            // Highlight active menu
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-pink-100', 'text-pink-600', 'font-bold');
+                if (btn.getAttribute('data-page') === pageId) {
+                    btn.classList.add('bg-pink-100', 'text-pink-600', 'font-bold');
+                }
+            });
+
+            if (template) {
+                content.innerHTML = template.innerHTML;
+                lucide.createIcons();
+                applyTranslations();
+                
+                // Special actions for maps
+                if (pageId === 'tracking') initMap('map-assets', [-6.2088, 106.8456], 'Aset: Laptop Admin');
+                if (pageId === 'inventory') initMap('map-products', [-6.2088, 106.8500], 'Produk: Kontainer B');
+            }
+        }
+
+        function initMap(id, coords, label) {
+            setTimeout(() => {
+                const map = L.map(id).setView(coords, 15);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap'
+                }).addTo(map);
+                L.marker(coords).addTo(map).bindPopup(label).openPopup();
+            }, 100);
+        }
+
+        // Chat Logic
+        function sendMessage() {
+            const input = document.getElementById('user-msg');
+            const box = document.getElementById('chat-box');
+            if (!input.value) return;
+
+            // User Message
+            const userMsg = document.createElement('div');
+            userMsg.className = "flex justify-end gap-2";
+            userMsg.innerHTML = `<div class="bg-gray-200 p-3 rounded-tl-xl rounded-bl-xl rounded-br-xl text-sm max-w-[80%]">${input.value}</div>`;
+            box.appendChild(userMsg);
+
+            // Bot Response
+            const botThinking = document.createElement('div');
+            botThinking.className = "flex gap-2";
+            botThinking.innerHTML = `<div class="bg-pink-600 text-white p-3 rounded-tr-xl rounded-bl-xl rounded-br-xl text-sm animate-pulse">Mengetik...</div>`;
+            box.appendChild(botThinking);
+            
+            const msgText = input.value.toLowerCase();
+            input.value = "";
+            box.scrollTop = box.scrollHeight;
+
+            setTimeout(() => {
+                box.removeChild(botThinking);
+                let response = "Laporan Anda telah kami terima. Tim teknis kami akan segera melakukan pengecekan mendalam.";
+                if (msgText.includes("login")) response = "Masalah login biasanya terkait cache. Coba bersihkan cache browser atau muat ulang aplikasi.";
+                if (msgText.includes("peta") || msgText.includes("map")) response = "Jika peta tidak muncul, pastikan koneksi internet Anda stabil dan izin lokasi aktif.";
+                if (msgText.includes("warna") || msgText.includes("tema")) response = "Anda bisa mengganti warna tema melalui menu 'Tema & Warna' di sidebar kiri.";
+
+                const botMsg = document.createElement('div');
+                botMsg.className = "flex gap-2";
+                botMsg.innerHTML = `<div class="bg-pink-600 text-white p-3 rounded-tr-xl rounded-bl-xl rounded-br-xl text-sm max-w-[80%] shadow-sm">${response}</div>`;
+                box.appendChild(botMsg);
+                box.scrollTop = box.scrollHeight;
+            }, 1000);
+        }
+
+        // Appearance
+        function toggleDarkMode() {
+            isDarkMode = !isDarkMode;
+            document.body.classList.toggle('bg-gray-900', isDarkMode);
+            document.body.classList.toggle('text-white', isDarkMode);
+            document.body.classList.toggle('bg-gray-50', !isDarkMode);
+            document.body.classList.toggle('text-gray-900', !isDarkMode);
+            
+            // Adjust cards
+            document.querySelectorAll('.bg-white').forEach(el => {
+                el.classList.toggle('bg-gray-800', isDarkMode);
+                el.classList.toggle('border-gray-700', isDarkMode);
+            });
+
+            document.getElementById('dark-mode-text').innerText = isDarkMode ? "Light Mode" : "Dark Mode";
+            const icon = document.getElementById('dark-mode-icon');
+            icon.setAttribute('data-lucide', isDarkMode ? 'sun' : 'moon');
+            lucide.createIcons();
+        }
+
+        function setTheme(themeName) {
+            const body = document.body;
+            body.classList.remove('theme-pink', 'theme-purple-sky', 'theme-red-orange', 'theme-yellow-cream', 'theme-brown', 'theme-green');
+            body.classList.add(themeName);
+            
+            // Re-apply primary color logic to specific components if needed
+            // For simplicity, we use Tailwind classes that could be overridden by CSS variables
+            const root = document.querySelector(':root');
+            if(themeName === 'theme-pink') root.style.setProperty('--primary', '#ec4899');
+            if(themeName === 'theme-purple-sky') root.style.setProperty('--primary', '#a855f7');
+            if(themeName === 'theme-red-orange') root.style.setProperty('--primary', '#ef4444');
+            if(themeName === 'theme-yellow-cream') root.style.setProperty('--primary', '#eab308');
+            if(themeName === 'theme-brown') root.style.setProperty('--primary', '#78350f');
+            if(themeName === 'theme-green') root.style.setProperty('--primary', '#22c55e');
+
+            alert("Tema berhasil diubah!");
+        }
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            applyTranslations();
+        }
+
+        function applyTranslations() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[currentLang][key]) {
+                    el.innerText = i18n[currentLang][key];
+                }
+            });
+        }
+
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Listen for Enter on Chat
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && document.activeElement.id === 'user-msg') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
